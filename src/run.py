@@ -1,31 +1,65 @@
-import os, argparse, pandas as pd
+import os
+import argparse
+import pandas as pd
+
 from ingest import ingest
 from claims import extract_claims
 from retrieve import retrieve_for_claim
 from judge import judge
 from aggregate import aggregate
+
+
 def main(data_dir, out):
-table = ingest(os.path.join(data_dir,'novels'))
-results = []
-4
-for fn in os.listdir(os.path.join(data_dir,'backstories')):
-sid = fn.replace('.txt','')
-back =
-open(os.path.join(data_dir,'backstories',fn),'r',encoding='utf-8').read()
-claims = extract_claims(back)
-judgments = []
-for c in claims:
-excerpts = retrieve_for_claim(table.select(lambda r:
-r.story_id==sid), c)
-judgments.append(judge(c, excerpts))
-pred = aggregate(judgments)
-rationale = 'Contradiction found' if pred==0 else 'No conflicting
-constraints'
-results.append(dict(story_id=sid, prediction=pred, rationale=rationale))
-pd.DataFrame(results).to_csv(out, index=False)
-if __name__=='__main__':
-ap = argparse.ArgumentParser()
-ap.add_argument('--data_dir', required=True)
-ap.add_argument('--out', required=True)
-args = ap.parse_args()
-main(args.data_dir, args.out)
+    novels = ingest(os.path.join(data_dir, "novels"))
+    results = []
+
+    backstories_dir = os.path.join(data_dir, "backstories")
+
+    for sid, novel_text in novels.items():
+        print(f"\n🧠 Processing Story ID: {sid}")
+
+        backstory_path = os.path.join(backstories_dir, f"{sid}.txt")
+        if not os.path.exists(backstory_path):
+            print(f"⚠️ Backstory missing for {sid}, skipped.")
+            continue
+
+        with open(backstory_path, "r", encoding="utf-8") as f:
+            backstory = f.read()
+
+        claims = extract_claims(backstory)
+        judgments = []
+
+        for c in claims:
+            exists = retrieve_for_claim(novel_text, c)
+            judgments.append(judge(exists))
+
+            # Early stopping (performance boost)
+            if not exists:
+                break
+
+        pred = aggregate(judgments)
+
+        if pred == 1:
+            print(f"✅ NO CONTRADICTION in {sid}")
+            rationale = "No conflicting constraints"
+        else:
+            print(f"❌ CONTRADICTION FOUND in {sid}")
+            rationale = "Contradiction found"
+
+        results.append({
+            "story_id": sid,
+            "prediction": pred,
+            "rationale": rationale
+        })
+
+    pd.DataFrame(results).to_csv(out, index=False)
+    print(f"\n📄 Results saved to {out}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data_dir", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    main(args.data_dir, args.out)

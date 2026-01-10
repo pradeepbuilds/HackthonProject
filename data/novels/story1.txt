@@ -10,3 +10,4 @@ After graduation, Arjun worked as a software engineer at a technology company.
 
 During his career, he focused on backend development and system design.
 Arjun never lived outside India and had no military background.
++

@@ -1,6 +1,6 @@
 import os
 import argparse
-import pandas as pd
+import csv
 
 from ingest import ingest
 from claims import extract_claims
@@ -32,8 +32,6 @@ def main(data_dir, out):
         for c in claims:
             exists = retrieve_for_claim(novel_text, c)
             judgments.append(judge(exists))
-
-            # Early stopping (performance boost)
             if not exists:
                 break
 
@@ -52,7 +50,11 @@ def main(data_dir, out):
             "rationale": rationale
         })
 
-    pd.DataFrame(results).to_csv(out, index=False)
+    with open(out, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["story_id", "prediction", "rationale"])
+        writer.writeheader()
+        writer.writerows(results)
+
     print(f"\n📄 Results saved to {out}")
 
 
